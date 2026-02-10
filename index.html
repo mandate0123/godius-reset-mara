@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>가디우스 힘의 구슬 시뮬레이터 v8</title>
+    <style>
+        body {
+            font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+            background-color: #f0f2f5;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            margin: 0;
+            user-select: none; /* 드래그 방지 */
+            -webkit-tap-highlight-color: transparent; /* 모바일 터치 하이라이트 제거 */
+            overflow-x: hidden;
+        }
+        h1 { color: #333; margin-bottom: 10px; font-size: 1.4rem; text-align: center; word-break: keep-all; }
+        
+        /* 모드 전환 스위치 */
+        .mode-switch {
+            display: flex;
+            background: #ddd;
+            border-radius: 25px;
+            padding: 4px;
+            margin-bottom: 15px;
+        }
+        .mode-btn {
+            padding: 8px 20px;
+            border: none;
+            border-radius: 20px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.3s;
+            background: transparent;
+            color: #555;
+            font-size: 0.9rem;
+        }
+        .mode-btn.active {
+            background: #2196F3;
+            color: white;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+
+        /* 통계 컨테이너 */
+        .stats-container {
+            background: #333;
+            color: white;
+            padding: 15px;
+            border-radius: 12px;
+            width: 90%;
+            max-width: 600px;
+            margin-bottom: 20px;
+            text-align: center;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+        }
+        .stat-row {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 15px;
+            margin: 6px 0;
+            font-size: 1rem;
+            flex-wrap: wrap;
+        }
+        .highlight { color: #FFD700; font-weight: bold; font-size: 1.2em; }
+        .sub-info { font-size: 0.85em; color: #ccc; }
+        .remainder { color: #4CAF50; font-weight: bold; }
+
+        /* 내 캐릭터 레벨 설정 영역 */
+        .char-setting-area {
+            background: rgba(255,255,255,0.1);
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            display: none; 
+            flex-direction: column;
+            gap: 8px;
+        }
+        .char-setting-label { font-weight: bold; color: #fff; margin-bottom: 5px; display: block; font-size: 0.9em; }
+        .input-group { display: flex; gap: 8px; justify-content: center; }
+        .input-group input {
+            padding: 6px; border-radius: 4px; border: none; width: 60px;
+            text-align: center; font-size: 1em; font-weight: bold;
+        }
+        .action-btn {
+            background-color: #FF9800; color: white; border: none;
+            padding: 6px 12px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 0.9em;
+        }
+
+        /* 스킬 카드 영역 (반응형) */
+        .dashboard {
+            display: flex; gap: 12px; margin-bottom: 20px;
+            flex-wrap: wrap; justify-content: center;
+            width: 100%; max-width: 800px;
+        }
+        .card {
+            background: white; border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            padding: 15px; 
+            width: 180px; /* 기본 너비 */
+            text-align: center; display: flex;
+            flex-direction: column; justify-content: space-between;
+            position: relative;
+            transition: transform 0.1s;
+        }
+
+        /* 모바일 반응형 미디어 쿼리 */
+        @media (max-width: 600px) {
+            .card {
+                width: 44%; /* 모바일에서 2열 배치 */
+                min-width: 140px;
+                padding: 10px;
+            }
+            .level-display { font-size: 2em; }
+            h1 { font-size: 1.2rem; }
+            .btn-upgrade { padding: 10px; font-size: 1rem; }
+        }
+
+        /* 🫨 진동 애니메이션 */
+        @keyframes shake {
+            0% { transform: translate(1px, 1px) rotate(0deg); }
+            10% { transform: translate(-1px, -2px) rotate(-1deg); }
+            20% { transform: translate(-3px, 0px) rotate(1deg); }
+            30% { transform: translate(3px, 2px) rotate(0deg); }
+            40% { transform: translate(1px, -1px) rotate(1deg); }
+            50% { transform: translate(-1px, 2px) rotate(-1deg); }
+            60% { transform: translate(-3px, 1px) rotate(0deg); }
+            70% { transform: translate(3px, 1px) rotate(-1deg); }
+            80% { transform: translate(-1px, -1px) rotate(1deg); }
+            90% { transform: translate(1px, 2px) rotate(0deg); }
+            100% { transform: translate(1px, -2px) rotate(-1deg); }
+        }
+        .card.shaking {
+            animation: shake 0.3s; /* 진동 속도 더 빠르게 */
+            animation-iteration-count: infinite;
+            border: 2px solid #FF5722;
+        }
+
+        /* 🔥 불꽃 파편 */
+        .spark {
+            position: absolute; width: 6px; height: 6px;
+            background-color: #FFC107; border-radius: 50%;
+            pointer-events: none; z-index: 100;
+        }
+
+        .skill-header { margin-bottom: 5px; }
+        .skill-title { font-size: 1.1em; font-weight: bold; color: #555; }
+        .level-display { font-size: 2.2em; font-weight: bold; color: #2196F3; margin: 2px 0; }
+        
+        .info-row {
+            display: flex; justify-content: center; gap: 8px;
+            color: #888; font-size: 0.85em; margin-bottom: 10px;
+        }
+        .used-count { color: #E91E63; font-weight: bold; }
+        
+        .card-settings {
+            background: #f8f9fa; border: 1px solid #eee; border-radius: 8px;
+            padding: 8px; margin-bottom: 8px; text-align: left;
+        }
+        .card-setting-row {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 5px; font-size: 0.85em; color: #555;
+        }
+        .card-setting-row:last-child { margin-bottom: 0; }
+        
+        .target-input { width: 36px; text-align: center; border: 1px solid #ccc; border-radius: 4px; padding: 2px; }
+
+        .toggle-switch { position: relative; display: inline-block; width: 34px; height: 20px; }
+        .toggle-switch input { opacity: 0; width: 0; height: 0; }
+        .slider {
+            position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0;
+            background-color: #ccc; transition: .4s; border-radius: 34px;
+        }
+        .slider:before {
+            position: absolute; content: ""; height: 14px; width: 14px;
+            left: 3px; bottom: 3px; background-color: white; transition: .4s; border-radius: 50%;
+        }
+        input:checked + .slider { background-color: #2196F3; }
+        input:checked + .slider.red { background-color: #FF5722; }
+        input:checked + .slider:before { transform: translateX(14px); }
+
+        .btn-upgrade {
+            background-color: #4CAF50; color: white; border: none; padding: 12px;
+            border-radius: 8px; width: 100%; cursor: pointer; font-size: 1.1em;
+            font-weight: bold; touch-action: manipulation;
+            position: relative; overflow: hidden;
+        }
+        .btn-upgrade:active { background-color: #3e8e41; transform: scale(0.98); }
+        .btn-upgrade:disabled { background-color: #ccc; cursor: not-allowed; transform: none; }
+        .btn-upgrade.capped { background-color: #FF5722; cursor: not-allowed; } 
+
+        /* 컨트롤 패널 (고속모드 + 초기화) */
+        .control-panel {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 15px;
+            width: 100%;
+            max-width: 600px;
+        }
+
+        .speed-control {
+            display: flex; align-items: center; gap: 10px;
+            background: #fff; padding: 8px 15px; border-radius: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1); border: 1px solid #ddd;
+        }
+        .speed-label { font-weight: bold; color: #E91E63; display: flex; align-items: center; gap: 5px; font-size: 0.9em; }
+
+        .reset-btn {
+            background: #e74c3c; color: white; border: none;
+            padding: 10px 40px; border-radius: 25px; cursor: pointer;
+            font-size: 1rem; font-weight: bold;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .log-container {
+            width: 90%; max-width: 600px; height: 120px; overflow-y: auto;
+            background: white; border: 1px solid #ddd; border-radius: 8px; 
+            padding: 10px; font-size: 0.85em; margin-top: 20px;
+        }
+        .log-entry { margin-bottom: 3px; border-bottom: 1px solid #eee; padding-bottom: 2px; }
+        .success { color: green; font-weight: bold; }
+        .fail { color: #aaa; font-size: 0.9em; } 
+        .system { color: #0000FF; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <h1>가디우스 힘의 구슬 시뮬레이터</h1>
+
+    <div class="mode-switch">
+        <button class="mode-btn active" id="btn-mode-unlimited" onclick="setMode('unlimited')">무제한 모드</button>
+        <button class="mode-btn" id="btn-mode-limited" onclick="setMode('limited')">리세마라 모드</button>
+    </div>
+
+    <div class="stats-container">
+        <div id="char-settings" class="char-setting-area">
+            <span class="char-setting-label">▼ 내 캐릭터 레벨 설정</span>
+            <div class="input-group">
+                <input type="number" id="input-char-level" placeholder="Lv" min="2" max="99" value="50">
+                <button class="action-btn" onclick="applyCharLevel()">적용</button>
+            </div>
+        </div>
+
+        <div id="stats-unlimited">
+            <div class="stat-row">
+                <div>총 소모: <span id="ul-used-orbs" class="highlight">0</span>개</div>
+            </div>
+            <div class="stat-row" style="border-top: 1px solid #555; padding-top:8px; margin-top:8px;">
+                <div>최소 레벨: Lv.<span id="ul-req-level" class="highlight">1</span></div>
+            </div>
+            <div class="stat-row sub-info">
+                (총 획득: <span id="ul-total-avail">0</span>개)
+            </div>
+            <div class="stat-row">
+                <div style="background:#444; padding:4px 10px; border-radius:5px; font-size:0.9em;">
+                    잔여: <span id="ul-remaining" class="remainder">0</span>개
+                </div>
+            </div>
+        </div>
+
+        <div id="stats-limited" style="display: none;">
+            <div class="stat-row">
+                <div>보유 구슬: <span id="l-current-orbs" class="highlight">0</span> / <span id="l-max-orbs">0</span></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="dashboard">
+        <div class="card" id="card-weapon">
+            <div class="skill-header">
+                <div class="skill-title">⚔️ 무기술</div>
+                <div class="level-display" id="lvl-weapon">1</div>
+                <div class="info-row">
+                    <span><span id="prob-weapon">90</span>%</span>
+                    <span>|</span>
+                    <span class="used-count">소모 <span id="used-weapon">0</span></span>
+                </div>
+            </div>
+            <div class="card-settings">
+                <div class="card-setting-row">
+                    <span>목표 Lv</span>
+                    <input type="number" id="target-weapon" class="target-input" value="25" min="2" max="35" onchange="updateUI()">
+                </div>
+                <div class="card-setting-row">
+                    <span>잠금</span>
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="lock-weapon" checked onchange="updateUI()">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+            </div>
+            <button class="btn-upgrade" id="btn-weapon" 
+                onmousedown="startPress('weapon')" onmouseup="endPress()" onmouseleave="endPress()"
+                ontouchstart="startPress('weapon')" ontouchend="endPress()"
+            >강화</button>
+        </div>
+
+        <div class="card" id="card-evasion">
+            <div class="skill-header">
+                <div class="skill-title">💨 회피술</div>
+                <div class="level-display" id="lvl-evasion">1</div>
+                <div class="info-row">
+                    <span><span id="prob-evasion">90</span>%</span>
+                    <span>|</span>
+                    <span class="used-count">소모 <span id="used-evasion">0</span></span>
+                </div>
+            </div>
+            <div class="card-settings">
+                <div class="card-setting-row">
+                    <span>목표 Lv</span>
+                    <input type="number" id="target-evasion" class="target-input" value="25" min="2" max="35" onchange="updateUI()">
+                </div>
+                <div class="card-setting-row">
+                    <span>잠금</span>
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="lock-evasion" checked onchange="updateUI()">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+            </div>
+            <button class="btn-upgrade" id="btn-evasion" 
+                onmousedown="startPress('evasion')" onmouseup="endPress()" onmouseleave="endPress()"
+                ontouchstart="startPress('evasion')" ontouchend="endPress()"
+            >강화</button>
+        </div>
+
+        <div class="card" id="card-magic">
+            <div class="skill-header">
+                <div class="skill-title">🔥 마법</div>
+                <div class="level-display" id="lvl-magic">1</div>
+                <div class="info-row">
+                    <span><span id="prob-magic">90</span>%</span>
+                    <span>|</span>
+                    <span class="used-count">소모 <span id="used-magic">0</span></span>
+                </div>
+            </div>
+            <div class="card-settings">
+                <div class="card-setting-row">
+                    <span>목표 Lv</span>
+                    <input type="number" id="target-magic" class="target-input" value="25" min="2" max="35" onchange="updateUI()">
+                </div>
+                <div class="card-setting-row">
+                    <span>잠금</span>
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="lock-magic" checked onchange="updateUI()">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+            </div>
+            <button class="btn-upgrade" id="btn-magic" 
+                onmousedown="startPress('magic')" onmouseup="endPress()" onmouseleave="endPress()"
+                ontouchstart="startPress('magic')" ontouchend="endPress()"
+            >강화</button>
+        </div>
+    </div>
+
+    <div class="control-panel">
+        <div class="speed-control">
+            <span class="speed-label">⚡ 고속 모드</span>
+            <label class="toggle-switch">
+                <input type="checkbox" id="high-speed-toggle">
+                <span class="slider red"></span>
+            </label>
+        </div>
+        <button class="reset-btn" onclick="resetAll()">초기화</button>
+    </div>
+
+    <div class="log-container" id="log-box">
+        <div class="log-entry" style="color:#888;">버튼을 0.5초 꾹 누르면 연속 강화됩니다.</div>
+    </div>
+
+    <script>
+        const successRates = {
+            1: 90, 2: 90, 3: 85, 4: 80, 5: 75, 6: 70, 7: 65, 8: 60, 9: 55, 
+            10: 50, 11: 50, 12: 45, 13: 40, 14: 35, 15: 30, 16: 25, 17: 20, 18: 15, 19: 12,
+            20: 10, 21: 10, 22: 10, 23: 10, 24: 10,
+            25: 6, 26: 6, 27: 6, 28: 6, 29: 6,
+            30: 5, 31: 5, 32: 5, 33: 5, 34: 5
+        };
+
+        const orbGainTable = [
+            { min: 2, max: 10, gain: 3 },
+            { min: 11, max: 30, gain: 2 },
+            { min: 31, max: 40, gain: 4 },
+            { min: 41, max: 50, gain: 4 },
+            { min: 51, max: 60, gain: 5 },
+            { min: 61, max: 70, gain: 5 },
+            { min: 71, max: 80, gain: 6 },
+            { min: 81, max: 90, gain: 7 },
+            { min: 91, max: 99, gain: 8 }
+        ];
+
+        const MAX_LEVEL = 35;
+        let currentMode = 'unlimited'; 
+        let status = {
+            weapon: 1, evasion: 1, magic: 1,
+            usedWeapon: 0, usedEvasion: 0, usedMagic: 0,
+            totalUsed: 0,
+            maxOrbs: 0, currentOrbs: 0, charLevel: 0
+        };
+
+        // === 자동 강화 제어 변수 ===
+        let autoInterval = null;
+        let pressTimeout = null;
+        let activeCardId = null; 
+
+        // === 버튼 누름 시작 ===
+        function startPress(type) {
+            // 터치/마우스 이벤트 중복 방지
+            if (pressTimeout || autoInterval) return;
+
+            // 1. 즉시 1회 실행
+            if(!tryLevelUp(type)) return;
+
+            // 2. 0.5초 꾹 누름 감지
+            pressTimeout = setTimeout(() => {
+                startContinuous(type);
+            }, 500); // 딜레이 0.5초로 단축
+        }
+
+        // === 버튼 뗌 (중지) ===
+        function endPress() {
+            if (pressTimeout) {
+                clearTimeout(pressTimeout);
+                pressTimeout = null;
+            }
+            if (autoInterval) {
+                clearInterval(autoInterval);
+                autoInterval = null;
+            }
+            if (activeCardId) {
+                document.getElementById(activeCardId).classList.remove('shaking');
+                activeCardId = null;
+            }
+        }
+
+        // === 연속 강화 시작 ===
+        function startContinuous(type) {
+            const isHighSpeed = document.getElementById('high-speed-toggle').checked;
+            
+            // 일반 모드: 기존 고속(30ms), 고속 모드: 2배속(15ms)
+            const speed = isHighSpeed ? 15 : 30; 
+
+            if (isHighSpeed) {
+                activeCardId = `card-${type}`;
+                document.getElementById(activeCardId).classList.add('shaking');
+            }
+
+            autoInterval = setInterval(() => {
+                const result = tryLevelUp(type);
+                
+                if (isHighSpeed && result) {
+                    spawnSpark(type);
+                }
+
+                if (!result) endPress(); 
+            }, speed);
+        }
+
+        // === 불꽃 파편 생성 효과 ===
+        function spawnSpark(type) {
+            const btn = document.getElementById(`btn-${type}`);
+            const rect = btn.getBoundingClientRect();
+            
+            const spark = document.createElement('div');
+            spark.className = 'spark';
+            
+            const startX = rect.left + rect.width / 2 + window.scrollX;
+            const startY = rect.top + rect.height / 2 + window.scrollY;
+            
+            const angle = Math.random() * Math.PI * 2;
+            const velocity = Math.random() * 60 + 30;
+            const tx = Math.cos(angle) * velocity;
+            const ty = Math.sin(angle) * velocity;
+            
+            const colors = ['#FF5722', '#FFC107', '#FF9800', '#FFEB3B'];
+            spark.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+            
+            document.body.appendChild(spark);
+            spark.style.left = startX + 'px';
+            spark.style.top = startY + 'px';
+            
+            const animation = spark.animate([
+                { transform: 'translate(0, 0) scale(1)', opacity: 1 },
+                { transform: `translate(${tx}px, ${ty}px) scale(0)`, opacity: 0 }
+            ], {
+                duration: 500,
+                easing: 'cubic-bezier(0, .9, .57, 1)'
+            });
+
+            animation.onfinish = () => spark.remove();
+        }
+
+        // === 강화 로직 ===
+        function tryLevelUp(type) {
+            const currentLevel = status[type];
+            const targetLevel = parseInt(document.getElementById(`target-${type}`).value) || 25;
+            const isLocked = document.getElementById(`lock-${type}`).checked;
+
+            if (currentLevel >= MAX_LEVEL) return false;
+            if (isLocked && currentLevel >= targetLevel) return false; 
+
+            if (currentMode === 'limited') {
+                if (status.currentOrbs <= 0) {
+                    addLog(`<span class="system">구슬이 부족합니다.</span>`);
+                    return false;
+                }
+                status.currentOrbs--;
+            } else {
+                status.totalUsed++;
+            }
+
+            if (type === 'weapon') status.usedWeapon++;
+            if (type === 'evasion') status.usedEvasion++;
+            if (type === 'magic') status.usedMagic++;
+
+            const rate = successRates[currentLevel];
+            const isSuccess = Math.random() * 100 < rate;
+            const typeName = type === 'weapon' ? '무기술' : (type === 'evasion' ? '회피술' : '마법');
+
+            if (isSuccess) {
+                status[type]++;
+                addLog(`<span class="success">[성공] ${typeName} ${status[type]}Lv 달성!</span>`);
+            } else {
+                addLog(`<span class="fail">[실패] ${typeName} 유지</span>`);
+            }
+
+            updateUI(); 
+
+            if (isLocked && status[type] >= targetLevel) {
+                return false;
+            }
+            return true;
+        }
+
+        // ... 계산 로직 ...
+        function getOrbsAtLevel(charLvl) {
+            if (charLvl < 2) return 0;
+            let total = 0;
+            for (let lv = 2; lv <= charLvl; lv++) {
+                for (let range of orbGainTable) {
+                    if (lv >= range.min && lv <= range.max) {
+                        total += range.gain;
+                        break;
+                    }
+                }
+            }
+            return total;
+        }
+
+        function calculateRequiredCharLevel(consumedOrbs) {
+            if (consumedOrbs <= 0) return 1;
+            let currentOrbs = 0; let charLevel = 1;
+            while (currentOrbs < consumedOrbs) {
+                charLevel++;
+                if (charLevel > 99) return 99; 
+                let gain = 0;
+                for (let range of orbGainTable) {
+                    if (charLevel >= range.min && charLevel <= range.max) { gain = range.gain; break; }
+                }
+                currentOrbs += gain;
+            }
+            return charLevel;
+        }
+
+        function updateUI() {
+            ['weapon', 'evasion', 'magic'].forEach(type => {
+                const lv = status[type];
+                document.getElementById(`lvl-${type}`).innerText = lv;
+                
+                let usedCount = 0;
+                if (type === 'weapon') usedCount = status.usedWeapon;
+                if (type === 'evasion') usedCount = status.usedEvasion;
+                if (type === 'magic') usedCount = status.usedMagic;
+                document.getElementById(`used-${type}`).innerText = usedCount;
+
+                const targetLevel = parseInt(document.getElementById(`target-${type}`).value) || 25;
+                const isLocked = document.getElementById(`lock-${type}`).checked;
+                const btn = document.getElementById(`btn-${type}`);
+                const probSpan = document.getElementById(`prob-${type}`);
+                
+                let btnText = "강화";
+                let isDisabled = false;
+                let isCapped = false;
+
+                if (lv >= MAX_LEVEL) {
+                    btnText = "MAX";
+                    isDisabled = true;
+                } else if (isLocked && lv >= targetLevel) {
+                    btnText = "잠금됨";
+                    isDisabled = true;
+                    isCapped = true;
+                } else {
+                    if (currentMode === 'limited' && status.currentOrbs <= 0) {
+                         btnText = "구슬 없음";
+                         isDisabled = true;
+                    }
+                }
+                
+                btn.innerText = btnText;
+                btn.disabled = isDisabled;
+                
+                if (isCapped) btn.classList.add('capped');
+                else btn.classList.remove('capped');
+
+                probSpan.innerText = (lv >= MAX_LEVEL) ? "-" : successRates[lv];
+            });
+
+            if (currentMode === 'unlimited') {
+                document.getElementById('ul-used-orbs').innerText = status.totalUsed;
+                
+                let reqLv = calculateRequiredCharLevel(status.totalUsed);
+                if (reqLv > 99) reqLv = 99;
+                document.getElementById('ul-req-level').innerText = reqLv;
+
+                let totalAvailable = getOrbsAtLevel(reqLv);
+                let remaining = totalAvailable - status.totalUsed;
+
+                document.getElementById('ul-total-avail').innerText = totalAvailable;
+                document.getElementById('ul-remaining').innerText = remaining;
+            } else {
+                document.getElementById('l-current-orbs').innerText = status.currentOrbs;
+                document.getElementById('l-max-orbs').innerText = status.maxOrbs;
+            }
+        }
+
+        function setMode(mode) {
+            currentMode = mode;
+            document.getElementById('btn-mode-unlimited').className = mode === 'unlimited' ? 'mode-btn active' : 'mode-btn';
+            document.getElementById('btn-mode-limited').className = mode === 'limited' ? 'mode-btn active' : 'mode-btn';
+            document.getElementById('stats-unlimited').style.display = mode === 'unlimited' ? 'block' : 'none';
+            document.getElementById('stats-limited').style.display = mode === 'limited' ? 'block' : 'none';
+            document.getElementById('char-settings').style.display = mode === 'limited' ? 'flex' : 'none';
+            resetAll();
+        }
+
+        function applyCharLevel() {
+            const inputVal = parseInt(document.getElementById('input-char-level').value);
+            if (!inputVal || inputVal < 2) { alert("2레벨 이상 입력"); return; }
+            let totalOrbs = getOrbsAtLevel(inputVal);
+            
+            status.charLevel = inputVal; status.maxOrbs = totalOrbs; status.currentOrbs = totalOrbs;
+            status.weapon = 1; status.evasion = 1; status.magic = 1;
+            status.usedWeapon = 0; status.usedEvasion = 0; status.usedMagic = 0;
+            
+            updateUI();
+            addLog(`<span class="system">내 캐릭터 Lv.${inputVal} 설정. 구슬 ${totalOrbs}개 획득.</span>`);
+        }
+
+        function resetAll() {
+            endPress();
+            status.weapon = 1; status.evasion = 1; status.magic = 1;
+            status.usedWeapon = 0; status.usedEvasion = 0; status.usedMagic = 0;
+            status.totalUsed = 0;
+            if (currentMode === 'limited' && status.maxOrbs > 0) status.currentOrbs = status.maxOrbs;
+            else { status.maxOrbs = 0; status.currentOrbs = 0; }
+            updateUI();
+            addLog(`<span class="system">초기화 완료</span>`);
+        }
+
+        function addLog(html) {
+            const logBox = document.getElementById('log-box');
+            const div = document.createElement('div');
+            div.className = 'log-entry';
+            div.innerHTML = html;
+            logBox.prepend(div);
+            if (logBox.children.length > 50) logBox.lastChild.remove();
+        }
+
+        updateUI();
+    </script>
+</body>
+</html>
