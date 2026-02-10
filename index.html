@@ -3,55 +3,62 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>가디우스 힘의 구슬 시뮬레이터 v12</title>
+    <title>가디우스 힘의 구슬 시뮬레이터</title>
     <style>
         * { box-sizing: border-box; }
         body {
             font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
-            background-color: #f0f2f5;
+            background-color: #1a1a1a;
+            color: #fff;
             display: flex; flex-direction: column; align-items: center;
             padding: 15px; margin: 0;
             user-select: none; -webkit-user-select: none;
             -webkit-tap-highlight-color: transparent;
             touch-action: manipulation;
             overflow-x: hidden;
+            min-height: 100vh;
         }
-        h1 { color: #333; margin: 0 0 15px 0; font-size: 1.3rem; text-align: center; }
+
+        h1 { color: #eee; margin: 0 0 15px 0; font-size: 1.3rem; text-align: center; text-shadow: 0 0 10px rgba(255,255,255,0.3); }
         
         /* 모드 스위치 */
         .mode-switch {
-            display: flex; background: #ddd; border-radius: 25px;
+            display: flex; background: #333; border-radius: 25px;
             padding: 4px; margin-bottom: 15px; width: 100%; max-width: 300px;
+            border: 1px solid #444;
         }
         .mode-btn {
             flex: 1; padding: 8px 0; border: none; border-radius: 20px;
             cursor: pointer; font-weight: bold; transition: 0.2s;
-            background: transparent; color: #555; font-size: 0.9rem;
+            background: transparent; color: #aaa; font-size: 0.9rem;
         }
         .mode-btn.active {
-            background: #2196F3; color: white; box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+            background: #2196F3; color: white; box-shadow: 0 0 10px #2196F3;
         }
 
         /* 통계 컨테이너 */
         .stats-container {
-            background: #333; color: white; padding: 12px;
+            background: #2a2a2a; color: white; padding: 12px;
             border-radius: 12px; width: 100%; max-width: 600px;
             margin-bottom: 15px; text-align: center; font-size: 0.95rem;
+            border: 1px solid #444;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+            z-index: 10; position: relative;
         }
         .stat-row { display: flex; justify-content: center; gap: 10px; margin: 4px 0; flex-wrap: wrap; }
-        .highlight { color: #FFD700; font-weight: bold; font-size: 1.2em; }
-        .sub-info { font-size: 0.8em; color: #ccc; }
+        .highlight { color: #FFD700; font-weight: bold; font-size: 1.2em; text-shadow: 0 0 5px #FFD700; }
+        .sub-info { font-size: 0.8em; color: #888; }
         .remainder { color: #4CAF50; font-weight: bold; }
 
-        /* 캐릭터 설정 */
+        /* 설정 영역 */
         .char-setting-area {
-            background: rgba(255,255,255,0.1); padding: 8px; border-radius: 8px;
+            background: rgba(0,0,0,0.2); padding: 8px; border-radius: 8px;
             margin-bottom: 8px; display: none; gap: 5px;
         }
         .input-group { display: flex; gap: 5px; justify-content: center; }
         .input-group input {
             padding: 5px; border-radius: 4px; border: none; width: 50px;
-            text-align: center; font-weight: bold;
+            text-align: center; font-weight: bold; background: #ddd;
         }
         .action-btn {
             background-color: #FF9800; color: white; border: none;
@@ -62,74 +69,55 @@
         .dashboard {
             display: flex; gap: 10px; width: 100%; max-width: 800px;
             flex-wrap: wrap; justify-content: center; margin-bottom: 20px;
+            z-index: 10; position: relative;
         }
 
         .card {
-            background: white; border-radius: 12px;
-            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            background: #eee; border-radius: 12px; color: #333;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
             padding: 15px; width: 180px; 
             display: flex; flex-direction: column; justify-content: space-between;
-            position: relative; transition: transform 0.1s, box-shadow 0.3s;
-            overflow: hidden; /* 홀로그램이 밖으로 나가지 않게 하되, 불꽃은 스크립트로 body에 붙임 */
+            position: relative; transition: transform 0.1s;
+            overflow: hidden; /* [수정] 홀로그램이 카드 밖으로 나가지 않도록 수정 */
             z-index: 1; 
         }
 
-        /* ✨✨ 홀로그램(레어 카드) 효과 ✨✨ */
+        /* 홀로그램 효과 */
         .card.holo {
-            border: 2px solid #FFD700; /* 황금 테두리 */
-            box-shadow: 0 0 15px rgba(255, 215, 0, 0.5); /* 황금빛 후광 */
+            background: linear-gradient(135deg, #fff 0%, #f0f0f0 100%);
+            border: 2px solid #FFD700;
+            box-shadow: 0 0 20px rgba(255, 215, 0, 0.6);
         }
-        
-        /* 홀로그램 라미네이트 레이어 */
         .card.holo::after {
-            content: "";
-            position: absolute;
-            top: 0; left: -150%;
+            content: ""; position: absolute; top: 0; left: -150%;
             width: 200%; height: 100%;
-            background: linear-gradient(
-                115deg,
-                transparent 30%,
-                rgba(255, 0, 255, 0.2) 45%, /* 핑크 */
-                rgba(0, 255, 255, 0.2) 50%,  /* 민트 */
-                rgba(255, 255, 0, 0.2) 55%,  /* 옐로우 */
-                transparent 70%
-            );
+            background: linear-gradient(115deg, transparent 30%, rgba(255,0,255,0.4) 45%, rgba(0,255,255,0.4) 50%, rgba(255,255,0,0.4) 55%, transparent 70%);
             transform: skewX(-20deg);
-            animation: holoShine 3s infinite linear;
-            pointer-events: none; /* 클릭 통과 */
-            mix-blend-mode: multiply; /* 색상 자연스럽게 섞임 (취향따라 overlay 등 변경 가능) */
-            z-index: 10;
+            animation: holoShine 2s infinite linear;
+            pointer-events: none; mix-blend-mode: overlay; z-index: 10;
         }
-
-        @keyframes holoShine {
-            0% { left: -150%; }
-            50% { left: 100%; }
-            100% { left: 100%; } /* 잠시 멈췄다 다시 지나가게 */
-        }
+        @keyframes holoShine { 0% { left: -150%; } 100% { left: 100%; } }
 
         /* 모바일 리스트 스타일 */
         @media (max-width: 600px) {
-            .dashboard { flex-direction: column; gap: 15px; }
-            .card {
-                width: 100%; flex-direction: row; align-items: center;
-                padding: 10px; height: 80px;
-            }
-            .card-info-area { flex: 1.5; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; padding-right: 5px; z-index: 2; }
-            .card-setting-area { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; font-size: 0.8em; padding-right: 5px; z-index: 2;}
+            .dashboard { flex-direction: column; gap: 12px; }
+            .card { width: 100%; flex-direction: row; align-items: center; padding: 10px; height: 80px; }
+            .card-info-area { flex: 1.5; padding-right: 5px; z-index: 2; }
+            .card-setting-area { flex: 1; padding-right: 5px; z-index: 2; font-size: 0.8em; }
             .card-btn-area { flex: 1.2; height: 100%; z-index: 2; }
             
             .skill-title { font-size: 0.9rem; margin-bottom: 2px; }
-            .level-display { font-size: 1.6rem; margin: 0; line-height: 1; }
-            .info-row { font-size: 0.75rem; justify-content: flex-start; margin: 0; gap: 5px; }
+            .level-display { font-size: 1.8rem; margin: 0; line-height: 1; }
+            .info-row { font-size: 0.75rem; gap: 5px; margin: 0; display: flex; }
             
-            .card-setting-row { margin-bottom: 2px; justify-content: flex-end; width: 100%; gap: 5px; }
-            .target-input { width: 30px; font-size: 0.9em; padding: 0; }
+            .card-setting-row { margin-bottom: 2px; justify-content: flex-end; width: 100%; gap: 5px; display: flex; align-items: center; }
+            .target-input { width: 30px; font-size: 0.9em; padding: 0; text-align: center; }
             .btn-upgrade { height: 100%; font-size: 1rem; padding: 0; }
         }
 
         @media (min-width: 601px) {
             .card-info-area { margin-bottom: 10px; z-index: 2; }
-            .card-setting-area { margin-bottom: 10px; background: #f9f9f9; padding: 8px; border-radius: 8px; z-index: 2; }
+            .card-setting-area { margin-bottom: 10px; background: #ddd; padding: 8px; border-radius: 8px; z-index: 2; }
             .card-btn-area { width: 100%; z-index: 2; }
             .skill-title { font-size: 1.2em; font-weight: bold; color: #555; margin-bottom: 5px; }
             .level-display { font-size: 2.5em; font-weight: bold; color: #2196F3; margin: 5px 0; }
@@ -137,25 +125,26 @@
             .card-setting-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; font-size: 0.85em; color: #555; }
         }
 
-        /* 공통 UI */
         .used-count { color: #E91E63; font-weight: bold; }
         .toggle-switch { position: relative; display: inline-block; width: 30px; height: 18px; }
         .toggle-switch input { opacity: 0; width: 0; height: 0; }
-        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #ccc; transition: .4s; border-radius: 34px; }
+        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #999; transition: .4s; border-radius: 34px; }
         .slider:before { position: absolute; content: ""; height: 12px; width: 12px; left: 3px; bottom: 3px; background-color: white; transition: .4s; border-radius: 50%; }
         input:checked + .slider { background-color: #2196F3; }
+        input:checked + .slider.red { background-color: #FF5722; }
+        input:checked + .slider.green { background-color: #4CAF50; }
         input:checked + .slider:before { transform: translateX(12px); }
 
         .btn-upgrade {
             background-color: #4CAF50; color: white; border: none; border-radius: 8px;
             width: 100%; cursor: pointer; font-weight: bold; font-size: 1.1em;
-            padding: 10px;
+            padding: 10px; box-shadow: 0 4px 0 #2E7D32; transition: all 0.1s;
         }
-        .btn-upgrade:active { background-color: #3e8e41; transform: scale(0.98); }
-        .btn-upgrade:disabled { background-color: #ccc; cursor: not-allowed; transform: none; }
-        .btn-upgrade.capped { background-color: #FF5722; cursor: not-allowed; } 
+        .btn-upgrade:active { transform: translateY(4px); box-shadow: 0 0 0 #2E7D32; }
+        .btn-upgrade:disabled { background-color: #ccc; cursor: not-allowed; transform: none; box-shadow: none; }
+        .btn-upgrade.capped { background-color: #FF5722; box-shadow: 0 4px 0 #D84315; }
 
-        /* 불꽃 파편 */
+        /* 🔥 선형 불꽃 파편 (v11 복구) */
         .spark {
             position: absolute;
             width: 15px; height: 3px; border-radius: 2px;
@@ -164,7 +153,7 @@
             transform-origin: left center;
         }
 
-        /* 진동 애니메이션 */
+        /* 🫨 카드 흔들림 (Screen Shake 제거됨) */
         @keyframes shake {
             0% { transform: translate(1px, 1px) rotate(0deg); }
             10% { transform: translate(-1px, -2px) rotate(-1deg); }
@@ -180,31 +169,63 @@
         }
         .card.shaking { animation: shake 0.3s infinite; border: 2px solid #FF5722; }
 
-        /* 하단 컨트롤 */
-        .control-panel { display: flex; flex-direction: column; align-items: center; gap: 15px; width: 100%; max-width: 600px; }
-        .speed-control {
-            display: flex; align-items: center; gap: 10px; background: #fff;
-            padding: 8px 15px; border-radius: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); border: 1px solid #ddd;
+        /* 🎉 리세마라 대박 연출 오버레이 */
+        #jackpot-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.7); display: none;
+            flex-direction: column; justify-content: center; align-items: center;
+            z-index: 9999; animation: fadeIn 0.5s;
         }
-        .speed-label { font-weight: bold; color: #E91E63; display: flex; align-items: center; gap: 5px; font-size: 0.9em; }
+        #jackpot-text {
+            font-size: 2.5rem; color: #FFD700; font-weight: bold;
+            text-shadow: 0 0 20px #FF5722; margin-bottom: 20px;
+            text-align: center;
+            animation: popUp 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        @keyframes popUp { 0% { transform: scale(0); } 100% { transform: scale(1); } }
+        @keyframes fadeIn { 0% { opacity: 0; } 100% { opacity: 1; } }
+
+        /* 폭죽 파티클 */
+        .confetti {
+            position: absolute; width: 10px; height: 10px;
+            background: #f00; animation: fall linear forwards;
+        }
+        @keyframes fall { to { transform: translateY(100vh) rotate(720deg); } }
+
+        /* 하단 컨트롤 */
+        .control-panel { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; max-width: 600px; z-index: 10; position: relative;}
+        .switches-row { display: flex; gap: 15px; }
+        .ctrl-box {
+            display: flex; align-items: center; gap: 8px; background: #333;
+            padding: 8px 12px; border-radius: 20px; border: 1px solid #555;
+        }
+        .ctrl-label { font-weight: bold; color: #fff; font-size: 0.9em; }
+        
         .reset-btn {
             background: #e74c3c; color: white; border: none; padding: 10px 40px;
             border-radius: 25px; cursor: pointer; font-size: 1rem; font-weight: bold;
+            box-shadow: 0 4px 10px rgba(231, 76, 60, 0.4);
         }
         
         .log-container {
             width: 100%; max-width: 600px; height: 100px; overflow-y: auto;
-            background: white; border: 1px solid #ddd; border-radius: 8px; 
-            padding: 8px; font-size: 0.8em; margin-top: 20px;
+            background: #2a2a2a; border: 1px solid #444; border-radius: 8px; 
+            padding: 8px; font-size: 0.8em; margin-top: 20px; color: #ccc;
+            z-index: 10; position: relative;
         }
-        .log-entry { margin-bottom: 2px; border-bottom: 1px solid #eee; }
-        .success { color: green; font-weight: bold; }
-        .fail { color: #aaa; } 
+        .log-entry { margin-bottom: 2px; border-bottom: 1px solid #444; }
+        .success { color: #4CAF50; font-weight: bold; }
+        .critical { color: #FFD700; font-weight: bold; text-shadow: 0 0 5px #FFD700; }
+        .fail { color: #777; } 
     </style>
 </head>
 <body>
 
-    <h1>가디우스 힘의 구슬 시뮬레이터 v12</h1>
+    <div id="jackpot-overlay" onclick="this.style.display='none'">
+        <div id="jackpot-text">🎉 리세마라 성공!! 🎉<br><span style="font-size:0.6em; color:white;">터치 또는 클릭하여 닫기</span></div>
+    </div>
+
+    <h1>가디우스 힘의 구슬 시뮬레이터</h1>
 
     <div class="mode-switch">
         <button class="mode-btn active" id="btn-mode-unlimited" onclick="setMode('unlimited')">무제한 모드</button>
@@ -223,7 +244,7 @@
         <div id="stats-unlimited">
             <div class="stat-row">
                 <div>총 소모: <span id="ul-used-orbs" class="highlight">0</span></div>
-                <div style="color:#aaa;">|</div>
+                <div style="color:#555;">|</div>
                 <div>최소 Lv.<span id="ul-req-level" class="highlight">1</span></div>
             </div>
             <div class="stat-row sub-info">
@@ -322,12 +343,21 @@
     </div>
 
     <div class="control-panel">
-        <div class="speed-control">
-            <span class="speed-label">⚡ 고속 모드</span>
-            <label class="toggle-switch">
-                <input type="checkbox" id="high-speed-toggle">
-                <span class="slider red"></span>
-            </label>
+        <div class="switches-row">
+            <div class="ctrl-box">
+                <span class="ctrl-label" style="color:#FF5722">⚡ 고속</span>
+                <label class="toggle-switch">
+                    <input type="checkbox" id="high-speed-toggle">
+                    <span class="slider red"></span>
+                </label>
+            </div>
+            <div class="ctrl-box">
+                <span class="ctrl-label" style="color:#4CAF50">🔊 소리</span>
+                <label class="toggle-switch">
+                    <input type="checkbox" id="sound-toggle">
+                    <span class="slider green"></span>
+                </label>
+            </div>
         </div>
         <button class="reset-btn" onclick="resetAll()">초기화</button>
     </div>
@@ -337,33 +367,41 @@
     </div>
 
     <script>
-        const successRates = {
-            1: 90, 2: 90, 3: 85, 4: 80, 5: 75, 6: 70, 7: 65, 8: 60, 9: 55, 
-            10: 50, 11: 50, 12: 45, 13: 40, 14: 35, 15: 30, 16: 25, 17: 20, 18: 15, 19: 12,
-            20: 10, 21: 10, 22: 10, 23: 10, 24: 10,
-            25: 6, 26: 6, 27: 6, 28: 6, 29: 6,
-            30: 5, 31: 5, 32: 5, 33: 5, 34: 5
-        };
+        // === 오디오 엔진 ===
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        
+        function playSound(type) {
+            if (!document.getElementById('sound-toggle').checked) return;
+            if (audioCtx.state === 'suspended') audioCtx.resume();
 
-        const orbGainTable = [
-            { min: 2, max: 10, gain: 3 }, { min: 11, max: 30, gain: 2 },
-            { min: 31, max: 40, gain: 4 }, { min: 41, max: 50, gain: 4 },
-            { min: 51, max: 60, gain: 5 }, { min: 61, max: 70, gain: 5 },
-            { min: 71, max: 80, gain: 6 }, { min: 81, max: 90, gain: 7 },
-            { min: 91, max: 99, gain: 8 }
-        ];
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            osc.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            const now = audioCtx.currentTime;
 
+            if (type === 'success') {
+                osc.type = 'square'; osc.frequency.setValueAtTime(880, now); osc.frequency.exponentialRampToValueAtTime(1760, now + 0.1);
+                gainNode.gain.setValueAtTime(0.1, now); gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+                osc.start(now); osc.stop(now + 0.1);
+            } else if (type === 'critical') {
+                osc.type = 'sawtooth'; osc.frequency.setValueAtTime(100, now); osc.frequency.linearRampToValueAtTime(800, now + 0.2);
+                gainNode.gain.setValueAtTime(0.2, now); gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
+                osc.start(now); osc.stop(now + 0.5);
+            } else if (type === 'fail') {
+                osc.type = 'triangle'; osc.frequency.setValueAtTime(200, now); osc.frequency.exponentialRampToValueAtTime(50, now + 0.05);
+                gainNode.gain.setValueAtTime(0.05, now); gainNode.gain.linearRampToValueAtTime(0, now + 0.05);
+                osc.start(now); osc.stop(now + 0.05);
+            }
+        }
+
+        // === 데이터 ===
+        const successRates = { 1: 90, 2: 90, 3: 85, 4: 80, 5: 75, 6: 70, 7: 65, 8: 60, 9: 55, 10: 50, 11: 50, 12: 45, 13: 40, 14: 35, 15: 30, 16: 25, 17: 20, 18: 15, 19: 12, 20: 10, 21: 10, 22: 10, 23: 10, 24: 10, 25: 6, 26: 6, 27: 6, 28: 6, 29: 6, 30: 5, 31: 5, 32: 5, 33: 5, 34: 5 };
+        const orbGainTable = [ { min: 2, max: 10, gain: 3 }, { min: 11, max: 30, gain: 2 }, { min: 31, max: 40, gain: 4 }, { min: 41, max: 50, gain: 4 }, { min: 51, max: 60, gain: 5 }, { min: 61, max: 70, gain: 5 }, { min: 71, max: 80, gain: 6 }, { min: 81, max: 90, gain: 7 }, { min: 91, max: 99, gain: 8 } ];
         const MAX_LEVEL = 35;
         let currentMode = 'unlimited'; 
-        let status = {
-            weapon: 1, evasion: 1, magic: 1,
-            usedWeapon: 0, usedEvasion: 0, usedMagic: 0,
-            totalUsed: 0, maxOrbs: 0, currentOrbs: 0, charLevel: 0
-        };
-
-        let autoInterval = null;
-        let pressTimeout = null;
-        let activeCardId = null; 
+        let status = { weapon: 1, evasion: 1, magic: 1, usedWeapon: 0, usedEvasion: 0, usedMagic: 0, totalUsed: 0, maxOrbs: 0, currentOrbs: 0, charLevel: 0 };
+        let autoInterval = null; let pressTimeout = null; let jackpotShown = false;
 
         document.querySelectorAll('.btn-upgrade').forEach(btn => {
             const type = btn.dataset.type;
@@ -375,6 +413,7 @@
         });
 
         function startPress(type) {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
             if (pressTimeout || autoInterval) return; 
             if(!tryLevelUp(type)) return; 
             pressTimeout = setTimeout(() => { startContinuous(type); }, 500); 
@@ -383,29 +422,28 @@
         function endPress() {
             if (pressTimeout) { clearTimeout(pressTimeout); pressTimeout = null; }
             if (autoInterval) { clearInterval(autoInterval); autoInterval = null; }
-            if (activeCardId) {
-                const card = document.getElementById(activeCardId);
-                if(card) card.classList.remove('shaking');
-                activeCardId = null;
-            }
+            // 흔들림 효과 제거
+            ['card-weapon','card-evasion','card-magic'].forEach(id => {
+                document.getElementById(id).classList.remove('shaking');
+            });
         }
 
         function startContinuous(type) {
             const isHighSpeed = document.getElementById('high-speed-toggle').checked;
             const speed = isHighSpeed ? 15 : 30; 
-
-            if (isHighSpeed) {
-                activeCardId = `card-${type}`;
-                document.getElementById(activeCardId).classList.add('shaking');
-            }
+            
+            // 카드 흔들림 시작
+            if(isHighSpeed) document.getElementById(`card-${type}`).classList.add('shaking');
 
             autoInterval = setInterval(() => {
                 const result = tryLevelUp(type);
-                if (isHighSpeed && result) spawnStreakSpark(type); 
+                // 불꽃 효과 (고속모드)
+                if (isHighSpeed && result) spawnStreakSpark(type);
                 if (!result) endPress(); 
             }, speed);
         }
 
+        // === 롤백된 선형 불꽃 연출 ===
         function spawnStreakSpark(type) {
             const card = document.getElementById(`card-${type}`);
             if(!card) return;
@@ -431,12 +469,11 @@
             const startYAbs = rect.top + startYRel + window.scrollY;
             const angle = Math.atan2(startYAbs - (centerY + window.scrollY), startXAbs - (centerX + window.scrollX));
             const angleDeg = angle * 180 / Math.PI;
-
             const distance = 50 + Math.random() * 50; 
             const tx = Math.cos(angle) * distance;
             const ty = Math.sin(angle) * distance;
-
             const colors = ['#FF5722', '#FFC107', '#FF9800', '#FFFFFF'];
+            
             spark.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
             spark.style.left = `${startXAbs}px`;
             spark.style.top = `${startYAbs}px`;
@@ -462,7 +499,7 @@
 
             if (currentMode === 'limited') {
                 if (status.currentOrbs <= 0) {
-                    addLog(`<span class="system">구슬 부족</span>`);
+                    addLog(`<span class="fail">구슬 부족</span>`);
                     return false;
                 }
                 status.currentOrbs--;
@@ -480,17 +517,63 @@
 
             if (isSuccess) {
                 status[type]++;
-                addLog(`<span class="success">[성공] ${typeName} ${status[type]}Lv</span>`);
+                const isCritical = (rate <= 10);
+                playSound(isCritical ? 'critical' : 'success');
+                if(isCritical) addLog(`<span class="critical">★ 대성공! ${typeName} ${status[type]}Lv</span>`);
+                else addLog(`<span class="success">[성공] ${typeName} ${status[type]}Lv</span>`);
             } else {
+                playSound('fail');
                 addLog(`<span class="fail">[실패] ${typeName}</span>`);
             }
 
             updateUI(); 
+            checkResemaraSuccess(); // 리세마라 성공 체크
 
             if (isLocked && status[type] >= targetLevel) return false;
             return true;
         }
 
+        // === 🏆 리세마라 성공 체크 ===
+        function checkResemaraSuccess() {
+            if (currentMode !== 'limited') return;
+            if (jackpotShown) return;
+
+            let successCount = 0;
+            ['weapon', 'evasion', 'magic'].forEach(type => {
+                const lv = status[type];
+                const target = parseInt(document.getElementById(`target-${type}`).value) || 25;
+                const isLocked = document.getElementById(`lock-${type}`).checked;
+                // 목표 달성(잠금상태) or 만렙
+                if (lv >= MAX_LEVEL || (isLocked && lv >= target)) {
+                    successCount++;
+                }
+            });
+
+            if (successCount >= 2) {
+                jackpotShown = true;
+                playSound('critical'); // 대박 사운드
+                endPress(); // 강화 중지
+                
+                // 오버레이 표시
+                document.getElementById('jackpot-overlay').style.display = 'flex';
+                spawnConfetti();
+            }
+        }
+
+        // === 🎉 폭죽 (Confetti) ===
+        function spawnConfetti() {
+            const colors = ['#f00', '#0f0', '#00f', '#ff0', '#0ff', '#f0f'];
+            for(let i=0; i<50; i++) {
+                const conf = document.createElement('div');
+                conf.className = 'confetti';
+                conf.style.left = Math.random() * 100 + 'vw';
+                conf.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                conf.style.animationDuration = (Math.random() * 2 + 2) + 's';
+                document.getElementById('jackpot-overlay').appendChild(conf);
+            }
+        }
+
+        // ... 기존 계산 로직들 ...
         function getOrbsAtLevel(charLvl) {
             if (charLvl < 2) return 0;
             let total = 0;
@@ -536,19 +619,13 @@
                 let isCapped = false;
 
                 if (lv >= MAX_LEVEL) {
-                    btnText = "MAX";
-                    isDisabled = true;
-                    card.classList.add('holo'); // 만렙이면 무조건 홀로그램
+                    btnText = "MAX"; isDisabled = true; card.classList.add('holo');
                 } else if (isLocked && lv >= targetLevel) {
-                    btnText = "잠금";
-                    isDisabled = true;
-                    isCapped = true;
-                    card.classList.add('holo'); // 목표 달성시 홀로그램
+                    btnText = "잠금"; isDisabled = true; isCapped = true; card.classList.add('holo');
                 } else {
-                    card.classList.remove('holo'); // 진행중일 땐 제거
+                    card.classList.remove('holo');
                     if (currentMode === 'limited' && status.currentOrbs <= 0) {
-                         btnText = "부족";
-                         isDisabled = true;
+                         btnText = "부족"; isDisabled = true;
                     }
                 }
                 
@@ -563,14 +640,11 @@
 
             if (currentMode === 'unlimited') {
                 document.getElementById('ul-used-orbs').innerText = status.totalUsed;
-                
                 let reqLv = calculateRequiredCharLevel(status.totalUsed);
                 if (reqLv > 99) reqLv = 99;
                 document.getElementById('ul-req-level').innerText = reqLv;
-
                 let totalAvailable = getOrbsAtLevel(reqLv);
                 let remaining = totalAvailable - status.totalUsed;
-
                 document.getElementById('ul-total-avail').innerText = totalAvailable;
                 document.getElementById('ul-remaining').innerText = remaining;
             } else {
@@ -593,17 +667,19 @@
             const inputVal = parseInt(document.getElementById('input-char-level').value);
             if (!inputVal || inputVal < 2) { alert("2레벨 이상 입력"); return; }
             let totalOrbs = getOrbsAtLevel(inputVal);
-            
             status.charLevel = inputVal; status.maxOrbs = totalOrbs; status.currentOrbs = totalOrbs;
             status.weapon = 1; status.evasion = 1; status.magic = 1;
             status.usedWeapon = 0; status.usedEvasion = 0; status.usedMagic = 0;
-            
             updateUI();
             addLog(`<span class="system">Lv.${inputVal} 설정. 구슬 ${totalOrbs}개 획득.</span>`);
         }
 
         function resetAll() {
             endPress();
+            jackpotShown = false;
+            document.getElementById('jackpot-overlay').style.display = 'none';
+            document.getElementById('jackpot-overlay').innerHTML = '<div id="jackpot-text">🎉 RESEMARA SUCCESS! 🎉<br><span style="font-size:0.6em; color:white;">터치하여 닫기</span></div>';
+            
             status.weapon = 1; status.evasion = 1; status.magic = 1;
             status.usedWeapon = 0; status.usedEvasion = 0; status.usedMagic = 0;
             status.totalUsed = 0;
